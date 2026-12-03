@@ -57,7 +57,7 @@ User::query($context)->where('status', '=', 'pending')->update(['status' => 'exp
 
 Mass assignment: with a non-empty `protected array $fillable`, unlisted keys are **silently dropped**; with an empty `$fillable` and the default `$guarded = ['*']`, any key **throws**. `$timestamps` and `$incrementing` are **public** properties — redeclare as `public bool $timestamps = false;` (a `protected` redeclaration is fatal).
 
-**Transactions** live on the connection, not the model: `db($context)->transaction(function () use ($context) { … })` commits on return and rolls back on throw (plus `afterCommit()`, `withinTransaction()`); there is no `beginTransaction()`. Write failures throw typed exceptions from `Glueful\Database\Exceptions` — catch e.g. `UniqueConstraintViolationException` (rendered as 409) instead of string-matching driver messages.
+**Transactions** live on the connection, not the model: `db($context)->transaction(function () use ($context) { … })` commits on return and rolls back on throw (plus `afterCommit()`, `withinTransaction()`); there is no `beginTransaction()`. To read a row and then change it safely, lock it inside the transaction with `->lockForUpdate()` (or `->sharedLock()` to keep writers out but let readers in) on `Model::query($context)` or `db($context)->table(...)`, e.g. `Stock::query($context)->lockForUpdate()->find($id)`. It emits `FOR UPDATE` / `FOR SHARE` on PostgreSQL, `FOR UPDATE` / `LOCK IN SHARE MODE` on MySQL and nothing on SQLite (whose write transactions lock the whole database); lock by primary key or another indexed column, since MySQL locks every row an unindexed scan passes. These methods exist since framework 1.95.0: check `src/Database/QueryBuilder.php` for `lockForUpdate`, and on an older framework append the clause to raw SQL by hand. Write failures throw typed exceptions from `Glueful\Database\Exceptions` — catch e.g. `UniqueConstraintViolationException` (rendered as 409) instead of string-matching driver messages.
 
 ## Soft deletes
 
@@ -143,5 +143,6 @@ $cache->invalidateTags(['users']);   // writes do NOT auto-invalidate; per-table
 - [ ] `where()` uses the explicit 3-arg form for string values.
 - [ ] Relations needed in a loop are eager-loaded via `with()`; used `whereHas`/`withCount` for constraints/counts; `belongsTo` keys passed explicitly where the name differs.
 - [ ] Writes go through `create()` / `new … + save()` / `updateOrCreate()`, respecting `$fillable`; multi-write units wrapped in `db($context)->transaction()`.
+- [ ] A read-then-write on the same row takes `lockForUpdate()` inside the transaction, keyed by an indexed column.
 - [ ] No Laravel/nonexistent APIs (`sum/avg/min` on the builder, `beginTransaction()`, contextless statics).
 - [ ] If caching, `->cache(ttl, tags)` with explicit invalidation, and the query is not user-scoped without a discriminator.

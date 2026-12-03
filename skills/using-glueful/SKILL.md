@@ -80,6 +80,8 @@ db($context)->afterCommit(function () {
 // also: afterRollback(callable), withinTransaction(): bool
 ```
 
+**Row locks** (since framework 1.95.0) — inside a transaction, `->lockForUpdate()` / `->sharedLock()` on `db($context)->table(...)` or `Model::query($context)` add the right clause per database (none on SQLite). For raw SQL use `Glueful\Database\Query\RowLock::clause(db($context)->getDriverName(), RowLock::UPDATE)` instead of hand-writing a driver check.
+
 **Typed errors**: driver failures surface as `Glueful\Database\Exceptions\*` — e.g. `UniqueConstraintViolationException`, `ForeignKeyConstraintViolationException`, `DeadlockException`, `ConnectionLostException` (unique violations render as 409). Catch these rather than parsing SQLSTATE strings.
 
 **Query result caching**: `->cache(?int $ttl = null, array $tags = [])` caches read queries, tagged by table plus any tags you pass; invalidate with `invalidateTags([...])` on the cache store.
